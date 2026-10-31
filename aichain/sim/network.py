@@ -25,8 +25,10 @@ from aichain.chain.crypto import KeyStore
 from aichain.chain.errors import ChainHalted
 from aichain.chain.store import ROOT_ACCOUNT, ChainStore, attach as attach_chain
 from aichain.node import PRIORITY, EpisodeResult, Node, NodeConfig
+from aichain.provider_watch import AUTH
 
 SECONDS_PER_BLOCK = 5
+LLM_DOWN_AFTER = 3  # episodes in a row that could not reach the model
 
 
 class Network:
@@ -89,6 +91,23 @@ class Network:
         self.current_episode: str | None = None
         self.listener_errors = 0
         self._rep_cache: dict[str, tuple] = {}
+        # Episodes in a row per node that could not reach the model. A node whose model keeps
+        # failing cannot think, so it is not "up" and sends no heartbeat (no uptime reward).
+        self.llm_failures: dict[str, int] = {}
+        self.listeners.append(self._track_llm)
+
+    def _track_llm(self, e: dict[str, Any]) -> None:
+        if e.get("event") != "episode_end":
+            return
+        if e.get("stopped") == "provider_error":
+            auth = AUTH.search(str(e.get("summary") or "")) is not None  # expired key: down at once
+            n = self.llm_failures.get(e["node"], 0) + 1
+            self.llm_failures[e["node"]] = max(n, LLM_DOWN_AFTER) if auth else n
+        elif e.get("llm_calls"):
+            self.llm_failures.pop(e["node"], None)
+
+    def llm_down(self, node_id: str) -> bool:
+        return self.llm_failures.get(node_id, 0) >= LLM_DOWN_AFTER
 
     def clock_minutes(self) -> float:
         return self.board.height * SECONDS_PER_BLOCK / 60
@@ -529,6 +548,10 @@ class Network:
                 self.research([nd.id for nd in self.nodes.values() if not nd.has_pending])
             if self.board.height % EPOCH_BLOCKS == 0 and not self.halted:
                 for node in self.nodes.values():  # Core duty, no LLM (04 doc 6.1)
+                    if self.llm_down(node.id):
+                        self.log(node.id, "heartbeat_skipped", reason="llm_down",
+                                 failures=self.llm_failures[node.id])
+                        continue
                     try:
                         self.board.heartbeat(node.id, self.board.height // EPOCH_BLOCKS)
                     except BoardError:

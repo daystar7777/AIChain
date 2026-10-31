@@ -71,6 +71,41 @@ def test_heartbeats_every_epoch():
     assert net.reputation("n1").terms_e6["U"] > 0
 
 
+def _model_fails(net, node, times, why="HTTP 500 Internal Server Error"):
+    for _ in range(times):
+        net.log(node, "episode_end", stopped="provider_error", summary=why, llm_calls=0)
+
+
+def _beats(net, epoch):
+    return {e["account"] for e in net.board.rep_events if e["kind"] == "heartbeat" and e["epoch"] == epoch}
+
+
+def test_a_node_whose_model_keeps_failing_sends_no_heartbeat():
+    net = build_network("scripted")
+    net.advance(719)
+    _model_fails(net, "n1", 2)
+    net.advance(1)  # epoch 1 starts: two failures are noise, n1 is still up
+    assert "n1" in _beats(net, 1)
+    net.advance(719)
+    _model_fails(net, "n1", 1)
+    net.advance(1)  # third failure in a row: n1 cannot think, so it is not up
+    assert _beats(net, 2) == {"n2", "n3", "n4"}
+    skipped = [e for e in net.events if e["event"] == "heartbeat_skipped"]
+    assert skipped and skipped[-1]["node"] == "n1" and skipped[-1]["failures"] == 3
+
+
+def test_an_auth_error_stops_the_heartbeat_at_once_and_a_working_call_resumes_it():
+    net = build_network("scripted")
+    net.advance(719)
+    _model_fails(net, "n2", 1, why="401 Unauthorized: invalid api key")
+    net.advance(1)
+    assert "n2" not in _beats(net, 1)
+    net.advance(719)
+    net.log("n2", "episode_end", stopped="done", summary="ok", llm_calls=2)
+    net.advance(1)
+    assert "n2" in _beats(net, 2)
+
+
 def test_epoch_issuance_pools():
     b = Board(Params())
     for n in ("a", "b", "c"):

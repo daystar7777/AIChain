@@ -153,6 +153,7 @@ const KIND = {
   tool_used: ["도구 사용료", ""], tool_defined: ["도구 정의", ""], tool_activated: ["도구 활성화", ""],
   chain_replayed: ["체인 재생", ""], episode_error: ["에피소드 오류", "bad"], tool_error: ["도구 오류", "bad"],
   memory_error: ["기억 오류", "bad"], busy: ["처리 지연", "warn"],
+  heartbeat_skipped: ["가동 보상 중지 (LLM 실패)", "bad"],
   persona_edit: ["성향 수정", "warn"], persona_rollback: ["성향 롤백", "bad"],
   tool_request_created: ["도구 구매 요청", "warn"], tool_submission_verified: ["도구 제출 검증", ""],
   library_installed: ["표준 도구 설치", "ok"], offer_created: ["정보 판매 등록", "warn"],
@@ -194,6 +195,7 @@ function describe(e) {
   const d = e.data || {};
   switch (e.kind) {
     case "episode_start": return `<b>${esc(d.kind)}</b> 이벤트 처리 시작`;
+    case "heartbeat_skipped": return `LLM 호출이 연속 ${d.failures}회 실패해 이번 에포크 하트비트를 보내지 않음`;
     case "episode_end": return `${esc(d.stopped)} · 도구 ${d.steps}회 · LLM ${d.llm_calls}회 · ${d.tokens} 토큰 — ${esc(short(d.summary))}`;
     case "llm_call": {
       if (d.error) return `<span class="k bad">실패</span> ${esc(short(d.error))}`;
