@@ -37,7 +37,10 @@ def make_web(browser_url: str | None, search_daily_cap: int = 60) -> "SearchGate
     the isolated headless browser for reading pages (and as the search fallback)."""
     from aichain.gateways.web import BraveSearchProvider, BrowserServiceProvider, CompositeProvider
 
-    browser = BrowserServiceProvider(browser_url or default_browser_url())
+    # No address given: the server's socket whenever it exists (checked per request, see
+    # BrowserServiceProvider), else a local dev instance.
+    browser = (BrowserServiceProvider(browser_url) if browser_url else
+               BrowserServiceProvider("http://127.0.0.1:8781", socket_fallback=str(BROWSER_SOCKET)))
     key = os.environ.get("BRAVE_SEARCH_API_KEY", "")
     if not key:
         return SearchGateway(browser)

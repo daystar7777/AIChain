@@ -4,6 +4,7 @@ the headless browser service.
 
 from __future__ import annotations
 
+import os
 import re
 import time
 from collections import deque
@@ -27,18 +28,40 @@ class WebProvider(Protocol):
 
 
 class BrowserServiceProvider:
-    """Talks to `aichain.browser.service` on loopback."""
+    """Talks to `aichain.browser.service` on loopback.
 
-    def __init__(self, base_url: str = "http://127.0.0.1:8781", timeout: float = 60.0) -> None:
-        if base_url.startswith("unix:"):  # e.g. unix:/run/aichain-browser/browser.sock
-            transport = httpx.HTTPTransport(uds=base_url[5:])
-            self._client = httpx.Client(base_url="http://browser", transport=transport, timeout=timeout)
-        else:
-            self._client = httpx.Client(base_url=base_url, timeout=timeout)
+    `base_url` is a fixed address ("http://..." or "unix:/path"). With `socket_fallback`
+    instead, the address is chosen on every request: the Unix socket when it exists, else
+    `base_url`. The server's browser service creates its socket only after Chromium has
+    started, a few seconds after systemd reports the unit started; a choice made once at
+    startup could pick the TCP fallback for good (nothing listens there on the server).
+    """
+
+    def __init__(self, base_url: str = "http://127.0.0.1:8781", timeout: float = 60.0,
+                 socket_fallback: str | None = None) -> None:
+        self._timeout = timeout
+        self._base_url = base_url
+        self._socket = socket_fallback
+        self._clients: dict[str, httpx.Client] = {}
+
+    def _client(self) -> httpx.Client:
+        url = self._base_url
+        if self._socket is not None and os.path.exists(self._socket):
+            url = f"unix:{self._socket}"
+        client = self._clients.get(url)
+        if client is None:
+            if url.startswith("unix:"):  # e.g. unix:/run/aichain-browser/browser.sock
+                transport = httpx.HTTPTransport(uds=url[5:])
+                client = httpx.Client(base_url="http://browser", transport=transport,
+                                      timeout=self._timeout)
+            else:
+                client = httpx.Client(base_url=url, timeout=self._timeout)
+            self._clients[url] = client
+        return client
 
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         try:
-            r = self._client.post(path, json=body)
+            r = self._client().post(path, json=body)
         except httpx.HTTPError as e:
             raise WebError(f"browser service unreachable: {e!r}") from e
         if r.status_code >= 400:
