@@ -21,8 +21,8 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-# OpenCode Go list price for muse-spark-1.3-contributor, USD per 1M tokens (input, output).
-PRICE_PER_M = (0.1, 0.2)
+# OpenCode Go list price for muse-ember-1.1, USD per 1M tokens (input, output).
+PRICE_PER_M = (0.07, 0.35)
 
 
 def _ro(path: Path) -> sqlite3.Connection:

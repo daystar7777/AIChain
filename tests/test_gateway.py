@@ -129,7 +129,7 @@ def test_opencode_go_request_and_response_shape():
 
     adapter = OpenCodeGoAdapter("test-key", client=httpx.Client(transport=httpx.MockTransport(handler)))
     request = LLMRequest(
-        "n2", "muse-spark-1.3-contributor",
+        "n2", "muse-ember-1.1",
         [Message("system", "core"), Message("user", "<event/>")],
         [ToolSpec("done", "end", {"type": "object", "properties": {}})],
         temperature=0.4, max_output_tokens=100,
@@ -139,7 +139,7 @@ def test_opencode_go_request_and_response_shape():
     assert seen["headers"]["authorization"] == "Bearer test-key"
     assert seen["headers"]["x-opencode-session"].startswith("aichain-n2-")
     assert seen["headers"]["user-agent"].startswith("aichain-proto/")
-    assert seen["body"]["model"] == "muse-spark-1.3-contributor"
+    assert seen["body"]["model"] == "muse-ember-1.1"
     assert seen["body"]["tools"][0] == {"type": "function", "name": "done", "description": "end",
                                         "parameters": {"type": "object", "properties": {}}}
     assert resp.tool_calls == [ToolCall("call_1", "done", "{\"summary\": \"ok\"}")]

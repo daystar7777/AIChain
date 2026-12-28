@@ -1,10 +1,10 @@
 """OpenCode Go adapter (OpenAI Responses API format).
 
-Muse Spark 1.3 is served as `muse-spark-1.3-contributor` at
+Muse Ember 1.1 is served as `muse-ember-1.1` at
 https://opencode.ai/inference/go/openai/v1/responses (Console docs, "Go"). The key
 (`oc_sk_...`, from OpenCode Console) comes from OPENCODE_GO_API_KEY; OPENCODE_GO_BASE_URL
-overrides the base URL. The Contributor models also need the workspace setting
-"Allow paid endpoints that train on request data" (Settings > Privacy).
+overrides the base URL. OpenCode Go removed `muse-spark-1.3-contributor` on 2026-12-16
+(410 ModelDeprecated). Pass --model / --nomad-model to use another model without a code change.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from aichain.gateways.llm.base import (
 )
 
 DEFAULT_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
-DEFAULT_MODEL = "muse-spark-1.3-contributor"
+DEFAULT_MODEL = "muse-ember-1.1"
 USER_AGENT = "aichain-proto/0.0.1 (+https://github.com/daystar7777/AIChain)"
 
 
